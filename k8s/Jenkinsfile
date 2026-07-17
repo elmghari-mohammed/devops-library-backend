@@ -1,0 +1,35 @@
+pipeline {
+    agent any
+    parameters {
+        string(name: 'DOCKER_TAG', defaultValue: 'latest',
+               description: 'Version à déployer (ex: v5)')
+    }
+    environment {
+        KUBECONFIG = credentials('minikube-kubeconfig')
+    }
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+        stage('Déploiement K8s') {
+            steps {
+                script {
+                    sh """
+                        kubectl set image deployment/library-backend \
+                            library-backend=elmghari/library-backend:${DOCKER_TAG} \
+                            --record
+                    """
+                }
+            }
+        }
+        stage('Vérification') {
+            steps {
+                script {
+                    sh 'kubectl rollout status deployment/library-backend'
+                    sh 'kubectl get pods'
+                    sh 'kubectl get svc'
+                }
+            }
+        }
+    }
+}
