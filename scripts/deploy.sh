@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Script de déploiement vers un environnement K8s
-# Usage: ./scripts/deploy.sh <dev|staging|prod> [version]
+# Usage: ./scripts/deploy.sh <dev|prod> [version]
 
 set -euo pipefail
 
 ENV="${1:-dev}"
 VERSION="${2:-latest}"
 
-VALID_ENVS=("dev" "staging" "prod")
+VALID_ENVS=("dev" "prod")
 if [[ ! " ${VALID_ENVS[@]} " =~ " ${ENV} " ]]; then
     echo "❌ Environnement invalide: $ENV"
     echo "   Valeurs acceptées: ${VALID_ENVS[*]}"

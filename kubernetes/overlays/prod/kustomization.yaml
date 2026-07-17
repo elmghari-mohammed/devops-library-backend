@@ -3,14 +3,11 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - hpa.yaml
 
 namespace: prod
 
 namePrefix: prod-
-
-commonLabels:
-  environment: prod
-  app.kubernetes.io/managed-by: kustomize
 
 images:
   - name: elmghari/library-backend
@@ -18,7 +15,7 @@ images:
 
 replicas:
   - name: library-backend
-    count: 5
+    count: 3
 
 patches:
   - patch: |-
@@ -47,24 +44,16 @@ patches:
                   httpGet:
                     path: /actuator/health
                     port: 8080
-                  initialDelaySeconds: 10
+                  initialDelaySeconds: 5
                   periodSeconds: 5
                   failureThreshold: 3
                 livenessProbe:
                   httpGet:
                     path: /actuator/health/liveness
                     port: 8080
-                  initialDelaySeconds: 30
+                  initialDelaySeconds: 15
                   periodSeconds: 10
                   failureThreshold: 5
     target:
       kind: Deployment
       name: library-backend
-
-configMapGenerator:
-  - name: library-backend-config
-    behavior: merge
-    literals:
-      - SPRING_PROFILES_ACTIVE=prod
-      - LOG_LEVEL=WARN
-      - SERVER_PORT=8080

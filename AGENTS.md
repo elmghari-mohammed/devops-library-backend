@@ -38,23 +38,21 @@ library-backend/
 ├── .env.example                       # template — never fill real secrets
 ├── .gitignore
 ├── Makefile                           # shortcut commands
+├── Dockerfile                         # multi-stage: build (JDK) → run (JRE, non-root)
+├── .dockerignore                      # exclude target/, .git/, .env from build context
 ├── docker/
-│   ├── Dockerfile                     # multi-stage: build (JDK) → run (JRE, non-root)
-│   ├── .dockerignore                  # exclude target/, .git/, .env from build context
 │   └── docker-compose.yml             # local Jenkins + SonarQube containers
 ├── kubernetes/
 │   ├── base/                          # base manifests (kustomize)
 │   │   ├── kustomization.yaml
-│   │   ├── deployment.yaml            # 3 replicas, health probes, resource limits
+│   │   ├── deployment.yaml            # health probes, resource limits
 │   │   ├── service.yaml               # LoadBalancer on port 8080
 │   │   └── hpa.yaml                   # auto-scale 2–5 pods at 70% CPU
 │   └── overlays/                      # env-specific overlays (Open/Closed)
 │       ├── dev/
 │       │   └── kustomization.yaml     # 1 replica, dev profile, debug logs
-│       ├── staging/
-│       │   └── kustomization.yaml     # 3 replicas, staging profile, higher resources
 │       └── prod/
-│           └── kustomization.yaml     # 5 replicas, prod profile, higher resources
+│           └── kustomization.yaml     # 3 replicas, prod profile, higher resources + HPA
 ├── jenkins/
 │   ├── ci.groovy                      # CI pipeline (push → scan → build → push DockerHub)
 │   └── cd.groovy                      # CD pipeline (manual: choose version → kustomize deploy)

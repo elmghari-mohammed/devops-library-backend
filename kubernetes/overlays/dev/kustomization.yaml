@@ -8,17 +8,13 @@ namespace: dev
 
 namePrefix: dev-
 
-commonLabels:
-  environment: dev
-  app.kubernetes.io/managed-by: kustomize
-
 images:
   - name: elmghari/library-backend
     newTag: latest
 
 replicas:
   - name: library-backend
-    count: 2
+    count: 1
 
 patches:
   - patch: |-
@@ -39,11 +35,3 @@ patches:
     target:
       kind: Deployment
       name: library-backend
-
-configMapGenerator:
-  - name: library-backend-config
-    behavior: merge
-    literals:
-      - SPRING_PROFILES_ACTIVE=dev
-      - LOG_LEVEL=DEBUG
-      - SERVER_PORT=8080

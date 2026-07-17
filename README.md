@@ -9,7 +9,7 @@ Pipeline CI/CD complet pour l'application Spring Boot **library-backend**.
 | **Single Responsibility** | Un fichier = une responsabilité (Dockerfile, Jenkins, Kustomize) |
 | **Open/Closed** | Nouveaux environnements via overlays, nouveaux scripts sans toucher l'existant |
 | **Security First** | `.env` gitignored, `imagePullSecrets`, utilisateur non-root Docker |
-| **Kustomize** | Base + overlays (dev/staging/prod) pour DRY |
+| **Kustomize** | Base + overlays (dev/prod) pour DRY |
 
 ## Stack
 
@@ -50,9 +50,9 @@ minikube tunnel
 ├── .env.example                 # Template variables d'env
 ├── .gitignore
 ├── Makefile                     # Commandes raccourcies
+├── Dockerfile                   # Image multi-stage (JDK → JRE)
+├── .dockerignore
 ├── docker/
-│   ├── Dockerfile               # Image multi-stage (JDK → JRE)
-│   ├── .dockerignore
 │   └── docker-compose.yml       # Jenkins + SonarQube locaux
 ├── kubernetes/
 │   ├── base/                    # Manifests de base (kustomize)
@@ -62,8 +62,7 @@ minikube tunnel
 │   │   └── hpa.yaml
 │   └── overlays/                # Environnements (Open/Closed)
 │       ├── dev/kustomization.yaml     # 1 replica, dev, DEBUG
-│       ├── staging/kustomization.yaml # 3 replicas, staging, INFO
-│       └── prod/kustomization.yaml    # 5 replicas, prod, WARN
+│       └── prod/kustomization.yaml    # 3 replicas, prod, WARN + HPA
 ├── jenkins/
 │   ├── ci.groovy                # Pipeline CI (auto sur push)
 │   └── cd.groovy                # Pipeline CD (manuel, choix env/version)
@@ -128,10 +127,9 @@ make clean             # Nettoyage artefacts
 | Env | Replicas | Profil Spring | Log Level | Resources (req/lim) |
 |-----|----------|---------------|-----------|---------------------|
 | dev | 1 | dev | DEBUG | 256Mi/250m → 512Mi/500m |
-| staging | 3 | staging | INFO | 512Mi/500m → 1Gi/1000m |
-| prod | 5 | prod | WARN | 512Mi/500m → 1Gi/1000m |
+| prod | 3 | prod | WARN | 512Mi/500m → 1Gi/1000m |
 
-HPA : auto-scale 2-5 pods à 70% CPU (tous environnements)
+HPA : auto-scale 2-5 pods à 70% CPU (**prod seulement**)
 
 ## Health Checks
 
@@ -143,7 +141,7 @@ HPA : auto-scale 2-5 pods à 70% CPU (tous environnements)
 
 | Besoin | Action |
 |--------|--------|
-| Nouvel environnement | Créer `kubernetes/overlays/<env>/kustomization.yaml` |
+| Nouvel environnement (staging) | Créer `kubernetes/overlays/staging/kustomization.yaml` |
 | Nouveau check CI | Ajouter stage dans `jenkins/ci.groovy` |
 | Nouvelle étape CD | Ajouter stage dans `jenkins/cd.groovy` |
 | Nouveau script | Ajouter dans `scripts/` + mettre à jour `Makefile` |
