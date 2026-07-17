@@ -1,0 +1,38 @@
+# Fichiers sensibles - JAMAIS commit
+.env
+.env.local
+.env.production
+*.pem
+*.key
+secrets/
+credentials/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Java
+target/
+*.class
+*.jar
+*.war
+
+# Docker
+docker-compose.override.yml
+
+# Jenkins
+jenkins_home/
+
+# Logs
+*.log
+logs/
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
