@@ -14,7 +14,7 @@ echo "=========================================="
 # 1. Vérifier prérequis
 check_prereqs() {
     echo "🔍 Vérification des prérequis..."
-    for cmd in docker docker-compose minikube kubectl kustomize java mvn; do
+    for cmd in docker minikube kubectl kustomize java mvn; do
         if ! command -v "$cmd" &> /dev/null; then
             echo "❌ $cmd non trouvé - installez-le d'abord"
             exit 1
@@ -45,6 +45,20 @@ start_devops_tools() {
     echo "⏳ Attente SonarQube (port 9000)..."
     until curl -sf http://localhost:9000/api/system/status | grep -q '"status":"UP"'; do sleep 5; done
     echo "✅ SonarQube prêt sur http://localhost:9000"
+}
+
+# 3b. Démarrer monitoring
+start_monitoring() {
+    echo "📊 Démarrage monitoring (Prometheus + Grafana)..."
+    docker compose -f docker/docker-compose.monitoring.yml up -d
+
+    echo "⏳ Attente Prometheus (port 9090)..."
+    until curl -sf http://localhost:9090/-/healthy > /dev/null 2>&1; do sleep 3; done
+    echo "✅ Prometheus prêt sur http://localhost:9090"
+
+    echo "⏳ Attente Grafana (port 3000)..."
+    until curl -sf http://localhost:3000/api/health > /dev/null 2>&1; do sleep 3; done
+    echo "✅ Grafana prêt sur http://localhost:3000"
 }
 
 # 4. Démarrer Minikube
@@ -84,6 +98,8 @@ show_summary() {
     echo "🌐 Accès aux services :"
     echo "   Jenkins:    http://localhost:8081"
     echo "   SonarQube:  http://localhost:9000"
+    echo "   Prometheus: http://localhost:9090"
+    echo "   Grafana:    http://localhost:3000 (admin/admin)"
     echo "   App (K8s):  http://library-backend.local (via ingress)"
     echo "                ou via: minikube service library-backend -n dev --url"
     echo ""
@@ -103,6 +119,7 @@ show_summary() {
 check_prereqs
 setup_env
 start_devops_tools
+start_monitoring
 start_minikube
 deploy_k8s
 show_summary

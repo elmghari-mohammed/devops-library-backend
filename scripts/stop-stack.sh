@@ -21,13 +21,23 @@ if [[ -f /tmp/minikube-tunnel.pid ]]; then
     rm -f /tmp/minikube-tunnel.pid
 fi
 
+# Load .env if exists
+if [[ -f "$ROOT_DIR/.env" ]]; then
+    set -a; source "$ROOT_DIR/.env"; set +a
+fi
+K8S_ENV="${K8S_ENV:-dev}"
+
 # Supprimer ressources K8s
-echo "☸️  Suppression ressources Kubernetes..."
-kustomize build kubernetes/overlays/dev | kubectl delete -f - --ignore-not-found=true 2>/dev/null || true
+echo "☸️  Suppression ressources Kubernetes ($(K8S_ENV))..."
+kustomize build "kubernetes/overlays/$(K8S_ENV)" | kubectl delete -f - --ignore-not-found=true 2>/dev/null || true
 
 # Arrêter Jenkins + SonarQube
 echo "🐳 Arrêt Jenkins + SonarQube..."
 docker compose -f docker/docker-compose.yml down
+
+# Arrêter monitoring
+echo "📊 Arrêt monitoring (Prometheus + Grafana)..."
+docker compose -f docker/docker-compose.monitoring.yml down
 
 # Optionnel: arrêter Minikube
 read -p "Arrêter aussi Minikube ? (y/N) " -n 1 -r
