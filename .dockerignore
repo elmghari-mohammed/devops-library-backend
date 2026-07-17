@@ -1,0 +1,16 @@
+target/
+.git/
+.gitignore
+README.md
+docs/
+.env
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+.vscode/
+*.iml
+*.log
+logs/
+jenkins_home/
+docker-compose.override.yml
