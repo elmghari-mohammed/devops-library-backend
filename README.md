@@ -11,7 +11,7 @@ Pipeline CI/CD complet pour l'application Spring Boot **library-backend**.
 | **Security First** | `.env` gitignored, `imagePullSecrets`, utilisateur non-root Docker |
 | **Kustomize** | Base + overlays (dev/staging/prod) pour DRY |
 
-## Outils
+## Stack
 
 | Outil | Rôle |
 |-------|------|
@@ -25,63 +25,59 @@ Pipeline CI/CD complet pour l'application Spring Boot **library-backend**.
 ## Démarrage rapide
 
 ```bash
-# 1. Copier les variables d'environnement
+# 1. Variables d'environnement
 cp .env.example .env
+nano .env  # Éditer avec vos vrais secrets
 
-# 2. Éditer .env avec vos vraies valeurs
-nano .env
-
-# 3. Lancer Jenkins + SonarQube
+# 2. Jenkins + SonarQube
 docker compose -f docker/docker-compose.yml up -d
 
-# 4. Démarrer Minikube
+# 3. Minikube
 minikube start --cpus=4 --memory=8192
 
-# 5. Déployer sur K8s (dev)
+# 4. Déployer sur K8s (dev)
 kustomize build kubernetes/overlays/dev | kubectl apply -f -
 
-# 6. Exposer LoadBalancer
+# 5. Exposer LoadBalancer
 minikube tunnel
 ```
 
 ## Structure du projet
 
 ```
-├── AGENTS.md                          # Documentation technique
-├── README.md                          # Ce fichier
-├── .env.example                       # Template variables d'env
+├── AGENTS.md                    # Documentation technique
+├── README.md                    # Ce fichier
+├── .env.example                 # Template variables d'env
 ├── .gitignore
-├── Makefile                           # Commandes raccourcies
+├── Makefile                     # Commandes raccourcies
 ├── docker/
-│   ├── Dockerfile                     # Image multi-stage (JDK → JRE)
+│   ├── Dockerfile               # Image multi-stage (JDK → JRE)
 │   ├── .dockerignore
-│   └── docker-compose.yml             # Jenkins + SonarQube locaux
+│   └── docker-compose.yml       # Jenkins + SonarQube locaux
 ├── kubernetes/
-│   ├── base/                          # Manifests de base (kustomize)
+│   ├── base/                    # Manifests de base (kustomize)
 │   │   ├── kustomization.yaml
-│   │   ├── namespace.yaml
 │   │   ├── deployment.yaml
 │   │   ├── service.yaml
 │   │   └── hpa.yaml
-│   └── overlays/                      # Environnements (Open/Closed)
+│   └── overlays/                # Environnements (Open/Closed)
 │       ├── dev/kustomization.yaml     # 1 replica, dev, DEBUG
 │       ├── staging/kustomization.yaml # 3 replicas, staging, INFO
 │       └── prod/kustomization.yaml    # 5 replicas, prod, WARN
 ├── jenkins/
-│   ├── ci.groovy                      # Pipeline CI (auto sur push)
-│   └── cd.groovy                      # Pipeline CD (manuel, choix env/version)
+│   ├── ci.groovy                # Pipeline CI (auto sur push)
+│   └── cd.groovy                # Pipeline CD (manuel, choix env/version)
 ├── sonarqube/
-│   └── sonar-project.properties       # Config SonarQube
-├── scripts/                           # Scripts helper
-│   ├── start-stack.sh                 # Démarrage complet
-│   ├── stop-stack.sh                  # Arrêt complet
-│   └── deploy.sh                      # Déploiement K8s
-└── docs/
+│   └── sonar-project.properties # Config SonarQube
+└── scripts/                     # Scripts helper
+    ├── start-stack.sh           # Stack complète
+    ├── stop-stack.sh            # Arrêt complet
+    └── deploy.sh                # Déploiement K8s
 ```
 
 ## Pipelines
 
-### CI (Jenkins - automatique sur push)
+### CI (Jenkins - auto sur push)
 1. **Checkout** → 2. **SonarQube** → 3. **Quality Gate** → 4. **OWASP** (CVSS≥7 = fail)
 5. **Build & Test** → 6. **Docker Build & Push** (tags `v{BUILD_NUMBER}` + `latest`)
 
@@ -98,8 +94,8 @@ make start             # Jenkins + SonarQube
 make stop              # Arrêt outils
 make build             # Maven clean package
 make test              # Tests unitaires
-make sonar             # SonarQube analyse
-make owasp             # OWASP Dependency Check
+make sonar             # Analyse SonarQube
+make owasp             # Scan OWASP
 make docker-build      # Build image Docker
 make docker-push       # Push DockerHub
 make deploy-dev        # Déployer dev (Kustomize)
@@ -126,7 +122,6 @@ make clean             # Nettoyage artefacts
 - ✅ Docker non-root user
 - ✅ `imagePullSecrets` pour DockerHub (pas de secrets en clair)
 - ✅ `.env` exclu du git (utilisez `.env.example`)
-- ✅ Jenkins credentials pour DockerHub & kubeconfig
 
 ## Profils K8s
 

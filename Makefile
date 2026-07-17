@@ -13,13 +13,13 @@ help: ## Afficher cette aide
 # ============================================
 
 start: ## Démarrer Jenkins + SonarQube (Docker Compose)
-	docker compose -f infra/local/docker-compose.yml up -d
+	docker compose -f docker/docker-compose.yml up -d
 
 stop: ## Arrêter Jenkins + SonarQube
-	docker compose -f infra/local/docker-compose.yml down
+	docker compose -f docker/docker-compose.yml down
 
 logs: ## Voir les logs Jenkins + SonarQube
-	docker compose -f infra/local/docker-compose.yml logs -f
+	docker compose -f docker/docker-compose.yml logs -f
 
 # ============================================
 # BUILD & TEST (Maven)

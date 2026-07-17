@@ -36,7 +36,7 @@ setup_env() {
 # 3. Démarrer Jenkins + SonarQube
 start_devops_tools() {
     echo "🐳 Démarrage Jenkins + SonarQube..."
-    docker compose -f infra/local/docker-compose.yml up -d
+    docker compose -f docker/docker-compose.yml up -d
 
     echo "⏳ Attente Jenkins (port 8081)..."
     until curl -sf http://localhost:8081/login > /dev/null 2>&1; do sleep 5; done
@@ -95,7 +95,7 @@ show_summary() {
     echo ""
     echo "📁 Fichiers importants :"
     echo "   .env                 # Vos secrets (NE PAS COMMIT)"
-    echo "   infra/local/docker-compose.yml"
+    echo "   docker/docker-compose.yml"
     echo "   kubernetes/overlays/dev/kustomization.yaml"
 }
 

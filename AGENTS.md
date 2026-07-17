@@ -14,7 +14,7 @@
 ./mvnw test -Dtest=MapperTest  # single test class
 ./mvnw sonar:sonar             # SonarQube analysis
 ./mvnw org.owasp:dependency-check-maven:check  # OWASP vuln scan
-docker compose -f infra/local/docker-compose.yml up -d  # start Jenkins + SonarQube
+docker compose -f docker/docker-compose.yml up -d  # start Jenkins + SonarQube
 minikube start --cpus=4 --memory=8192
 minikube tunnel                # expose LoadBalancer on localhost:8080
 kustomize build kubernetes/overlays/dev | kubectl apply -f -  # deploy dev
@@ -37,6 +37,7 @@ library-backend/
 ├── README.md                          # project docs
 ├── .env.example                       # template — never fill real secrets
 ├── .gitignore
+├── Makefile                           # shortcut commands
 ├── docker/
 │   ├── Dockerfile                     # multi-stage: build (JDK) → run (JRE, non-root)
 │   ├── .dockerignore                  # exclude target/, .git/, .env from build context
@@ -44,25 +45,25 @@ library-backend/
 ├── kubernetes/
 │   ├── base/                          # base manifests (kustomize)
 │   │   ├── kustomization.yaml
-│   │   ├── namespace.yaml
 │   │   ├── deployment.yaml            # 3 replicas, health probes, resource limits
 │   │   ├── service.yaml               # LoadBalancer on port 8080
 │   │   └── hpa.yaml                   # auto-scale 2–5 pods at 70% CPU
 │   └── overlays/                      # env-specific overlays (Open/Closed)
 │       ├── dev/
 │       │   └── kustomization.yaml     # 1 replica, dev profile, debug logs
+│       ├── staging/
+│       │   └── kustomization.yaml     # 3 replicas, staging profile, higher resources
 │       └── prod/
-│           └── kustomization.yaml     # 3 replicas, prod profile, higher resources
+│           └── kustomization.yaml     # 5 replicas, prod profile, higher resources
 ├── jenkins/
 │   ├── ci.groovy                      # CI pipeline (push → scan → build → push DockerHub)
 │   └── cd.groovy                      # CD pipeline (manual: choose version → kustomize deploy)
 ├── sonarqube/
 │   └── sonar-project.properties       # SonarQube quality gate config
-├── scripts/                           # helper scripts (Open/Closed - add without modifying)
-│   ├── deploy.sh
-│   ├── build.sh
-│   └── health-check.sh
-└── docs/                              # documentation
+└── scripts/                           # helper scripts (Open/Closed - add without modifying)
+    ├── deploy.sh
+    ├── start-stack.sh
+    └── stop-stack.sh
 ```
 
 ## Pipeline flow
@@ -84,7 +85,7 @@ library-backend/
 
 ```bash
 minikube start                           # step 1
-docker compose -f infra/local/docker-compose.yml up -d  # step 2: Jenkins + SonarQube
+docker compose -f docker/docker-compose.yml up -d  # step 2: Jenkins + SonarQube
 kustomize build kubernetes/overlays/dev | kubectl apply -f -  # step 3: deploy dev
 minikube tunnel                          # step 4: expose LoadBalancer
 ```

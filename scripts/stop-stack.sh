@@ -27,7 +27,7 @@ kustomize build kubernetes/overlays/dev | kubectl delete -f - --ignore-not-found
 
 # Arrêter Jenkins + SonarQube
 echo "🐳 Arrêt Jenkins + SonarQube..."
-docker compose -f infra/local/docker-compose.yml down
+docker compose -f docker/docker-compose.yml down
 
 # Optionnel: arrêter Minikube
 read -p "Arrêter aussi Minikube ? (y/N) " -n 1 -r
