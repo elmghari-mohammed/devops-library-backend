@@ -1,0 +1,56 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: staging
+
+namePrefix: staging-
+
+commonLabels:
+  environment: staging
+  app.kubernetes.io/managed-by: kustomize
+
+images:
+  - name: elmghari/library-backend
+    newTag: latest
+
+replicas:
+  - name: library-backend
+    count: 3
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: library-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: library-backend
+                env:
+                  - name: SPRING_PROFILES_ACTIVE
+                    value: "staging"
+                  - name: LOG_LEVEL
+                    value: "INFO"
+                resources:
+                  requests:
+                    memory: "512Mi"
+                    cpu: "500m"
+                  limits:
+                    memory: "1Gi"
+                    cpu: "1000m"
+    target:
+      kind: Deployment
+      name: library-backend
+
+configMapGenerator:
+  - name: library-backend-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=staging
+      - LOG_LEVEL=INFO
+      - SERVER_PORT=8080

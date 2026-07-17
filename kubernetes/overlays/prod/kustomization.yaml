@@ -1,0 +1,70 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: prod
+
+namePrefix: prod-
+
+commonLabels:
+  environment: prod
+  app.kubernetes.io/managed-by: kustomize
+
+images:
+  - name: elmghari/library-backend
+    newTag: latest
+
+replicas:
+  - name: library-backend
+    count: 5
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: library-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: library-backend
+                env:
+                  - name: SPRING_PROFILES_ACTIVE
+                    value: "prod"
+                  - name: LOG_LEVEL
+                    value: "WARN"
+                resources:
+                  requests:
+                    memory: "512Mi"
+                    cpu: "500m"
+                  limits:
+                    memory: "1Gi"
+                    cpu: "1000m"
+                readinessProbe:
+                  httpGet:
+                    path: /actuator/health
+                    port: 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 5
+                  failureThreshold: 3
+                livenessProbe:
+                  httpGet:
+                    path: /actuator/health/liveness
+                    port: 8080
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                  failureThreshold: 5
+    target:
+      kind: Deployment
+      name: library-backend
+
+configMapGenerator:
+  - name: library-backend-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - LOG_LEVEL=WARN
+      - SERVER_PORT=8080

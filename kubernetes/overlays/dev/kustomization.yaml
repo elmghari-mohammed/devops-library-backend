@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: dev
+
+namePrefix: dev-
+
+commonLabels:
+  environment: dev
+  app.kubernetes.io/managed-by: kustomize
+
+images:
+  - name: elmghari/library-backend
+    newTag: latest
+
+replicas:
+  - name: library-backend
+    count: 2
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: library-backend
+      spec:
+        template:
+          spec:
+            containers:
+              - name: library-backend
+                env:
+                  - name: SPRING_PROFILES_ACTIVE
+                    value: "dev"
+                  - name: LOG_LEVEL
+                    value: "DEBUG"
+    target:
+      kind: Deployment
+      name: library-backend
+
+configMapGenerator:
+  - name: library-backend-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=dev
+      - LOG_LEVEL=DEBUG
+      - SERVER_PORT=8080
