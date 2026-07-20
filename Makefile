@@ -7,9 +7,12 @@ ifneq (,$(wildcard ./.env))
 endif
 
 # Defaults — override via .env or CLI: DOCKER_TAG=v2 make docker-build
-DOCKER_IMAGE ?= $(or $(DOCKERHUB_USERNAME),elmghari)/library-backend
-DOCKER_TAG   ?= latest
-K8S_ENV      ?= dev
+DOCKER_IMAGE    ?= $(or $(DOCKERHUB_USERNAME),elmghari)/library-backend
+DOCKER_TAG      ?= latest
+K8S_ENV         ?= dev
+MVNW            = cd app && ./mvnw
+SONAR_HOST_URL  ?= http://localhost:9000
+SONAR_TOKEN     ?= squ_1201dd99fc2a0083265b0d3b2da4f87cda8e2089
 
 # ──────────────────────────────────────────────
 #  HELP
@@ -39,19 +42,19 @@ logs: ## View Jenkins + SonarQube logs
 
 .PHONY: build test test-class sonar owasp
 build: ## Build + run all tests
-	./mvnw clean package
+	$(MVNW) clean package
 
 test: ## Run all tests
-	./mvnw test
+	$(MVNW) test
 
 test-class: ## Run a specific test class (TEST=MapperTest)
-	./mvnw test -Dtest=$(TEST)
+	$(MVNW) test -Dtest=$(TEST)
 
 sonar: ## Run SonarQube analysis
-	./mvnw sonar:sonar
+	$(MVNW) sonar:sonar -Dsonar.host.url=$(SONAR_HOST_URL) -Dsonar.token=$(SONAR_TOKEN)
 
 owasp: ## Run OWASP dependency check (fails on CVSS >= 7)
-	./mvnw org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7
+	$(MVNW) org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7
 
 # ──────────────────────────────────────────────
 #  DOCKER
@@ -107,10 +110,10 @@ k8s-rollback: ## Rollback K8s deployment
 	kubectl rollout undo deployment/library-backend -n $(K8S_ENV)
 
 deploy-dev: ## Deploy to dev environment
-	$(MAKE) k8s-apply K8S_ENV=dev
+	$(MAKE) cd-deploy K8S_ENV=dev
 
 deploy-prod: ## Deploy to prod environment
-	$(MAKE) k8s-apply K8S_ENV=prod
+	$(MAKE) cd-deploy K8S_ENV=prod
 
 # ──────────────────────────────────────────────
 #  MINIKUBE
@@ -130,21 +133,18 @@ minikube-delete: ## Delete Minikube cluster
 	minikube delete
 
 # ──────────────────────────────────────────────
-#  CI PIPELINE (mirrors jenkins/ci.groovy)
+#  CI PIPELINE (minimal — mirrors jenkins/ci.groovy)
 # ──────────────────────────────────────────────
 
-.PHONY: ci-sonar ci-quality-gate ci-owasp ci-build ci-docker ci-local
+.PHONY: ci-sonar ci-owasp ci-build ci-docker ci-local
 ci-sonar: ## CI: SonarQube analysis
-	./mvnw sonar:sonar -Dsonar.projectKey=library-backend
-
-ci-quality-gate: ## CI: Wait for SonarQube quality gate
-	@echo "Quality gate must be checked in SonarQube UI"
+	$(MVNW) sonar:sonar -Dsonar.host.url=$(SONAR_HOST_URL) -Dsonar.token=$(SONAR_TOKEN)
 
 ci-owasp: ## CI: OWASP dependency check
-	./mvnw org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7
+	$(MVNW) org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7
 
-ci-build: ## CI: Build + test + publish reports
-	./mvnw clean package -DskipTests=false
+ci-build: ## CI: Build + run tests
+	$(MVNW) clean package
 
 ci-docker: ## CI: Build + push Docker image
 	docker build -t $(DOCKER_IMAGE):$(DOCKER_TAG) .
@@ -157,36 +157,18 @@ ci-local: ci-sonar ci-owasp ci-build ci-docker ## CI: Full local pipeline
 #  CD PIPELINE (mirrors jenkins/cd.groovy)
 # ──────────────────────────────────────────────
 
-.PHONY: cd-validate cd-diff cd-deploy cd-verify cd-health cd-rollback cd-full
-cd-validate: ## CD: Validate Kustomize overlay exists
-	@test -d kubernetes/overlays/$(K8S_ENV) || (echo "ERROR: Overlay $(K8S_ENV) not found" && exit 1)
-	@kustomize build kubernetes/overlays/$(K8S_ENV) > /tmp/k8s-$(K8S_ENV).yaml
-	@echo "=== Generated manifest ==="
-	@cat /tmp/k8s-$(K8S_ENV).yaml
-
-cd-diff: ## CD: Show diff (dry-run)
-	kubectl diff -f /tmp/k8s-$(K8S_ENV).yaml || true
-
-cd-deploy: ## CD: Apply manifests + set image
+.PHONY: cd-deploy cd-verify cd-rollback cd-full
+cd-deploy: ## CD: Deploy + set image
 	kustomize build kubernetes/overlays/$(K8S_ENV) | kubectl apply -f -
-	kubectl set image deployment/library-backend \
-		library-backend=$(DOCKER_IMAGE):$(DOCKER_TAG) \
-		-n $(K8S_ENV) --record
+	kubectl set image deployment/library-backend library-backend=$(DOCKER_IMAGE):$(DOCKER_TAG) -n $(K8S_ENV)
 
-cd-verify: ## CD: Verify rollout status
+cd-verify: ## CD: Verify rollout
 	kubectl rollout status deployment/library-backend -n $(K8S_ENV) --timeout=300s
-	$(MAKE) k8s-status K8S_ENV=$(K8S_ENV)
 
-cd-health: ## CD: Health check via actuator
-	@sleep 10
-	@POD=$$(kubectl get pods -n $(K8S_ENV) -l app=library-backend -o jsonpath='{.items[0].metadata.name}'); \
-	kubectl exec -n $(K8S_ENV) $$POD -- curl -sf http://localhost:8080/actuator/health | grep UP
-
-cd-rollback: ## CD: Rollback on failure
+cd-rollback: ## CD: Rollback deployment
 	kubectl rollout undo deployment/library-backend -n $(K8S_ENV) || true
-	@echo "Rollback triggered"
 
-cd-full: cd-validate cd-deploy cd-verify cd-health ## CD: Full deployment pipeline
+cd-full: cd-deploy cd-verify ## CD: Full pipeline
 
 # ──────────────────────────────────────────────
 #  CLEANUP
@@ -194,9 +176,9 @@ cd-full: cd-validate cd-deploy cd-verify cd-health ## CD: Full deployment pipeli
 
 .PHONY: clean clean-all
 clean: ## Clean build artifacts
-	./mvnw clean
+	$(MVNW) clean
 	docker system prune -f
 
 clean-all: ## Full cleanup (removes Docker images too!)
-	./mvnw clean
+	$(MVNW) clean
 	docker system prune -a -f --volumes

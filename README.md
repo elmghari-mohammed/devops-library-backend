@@ -1,147 +1,70 @@
-# DevOps Pipeline — library-backend
+# library-backend — DevOps Pipeline
 
-Pipeline CI/CD complet pour l'application Spring Boot **library-backend**.
+CI/CD pour app Spring Boot (Java 21) avec Jenkins, SonarQube, Docker et Kubernetes Kustomize.
 
-## Architecture
+## Prérequis
 
-| Principe | Implémentation |
-|----------|----------------|
-| **Single Responsibility** | Un fichier = une responsabilité (Dockerfile, Jenkins, Kustomize) |
-| **Open/Closed** | Nouveaux environnements via overlays, nouveaux scripts sans toucher l'existant |
-| **Security First** | `.env` gitignored, `imagePullSecrets`, utilisateur non-root Docker |
-| **Kustomize** | Base + overlays (dev/prod) pour DRY |
+- Java 21+, Docker, Minikube, Kustomize
 
-## Stack
-
-| Outil | Rôle |
-|-------|------|
-| **Jenkins** | CI/CD (port 8081) |
-| **SonarQube** | Qualité code (port 9000) |
-| **Docker** | Conteneurisation multi-stage |
-| **Kubernetes** | Orchestration (Minikube) |
-| **Kustomize** | Gestion environnements |
-| **OWASP** | Scan vulnérabilités dépendances |
-
-## Démarrage rapide
+## Démarrer
 
 ```bash
-# 1. Variables d'environnement
-cp .env.example .env
-nano .env  # Éditer avec vos vrais secrets
+cp .env.example .env        # éditer avec vos tokens (DockerHub, NVD)
+make start                  # Lancéé Jenkins (8081) + SonarQube (9000)
+```
 
-# 2. Jenkins + SonarQube
-docker compose -f docker/docker-compose.yml up -d
+| Service | URL | Identifiants |
+|---------|-----|--------------|
+| **Jenkins** | http://localhost:8081 | admin / `docker logs docker-jenkins-1` |
+| **SonarQube** | http://localhost:9000 | admin / admin |
 
-# 3. Minikube
-minikube start --cpus=4 --memory=8192
+## Pipeline CI
 
-# 4. Déployer sur K8s (dev)
-kustomize build kubernetes/overlays/dev | kubectl apply -f -
+| Commande | Action |
+|----------|--------|
+| `make ci-sonar` | Analyse qualité de code via SonarQube |
+| `make ci-owasp` | Scan vulnérabilités des dépendances |
+| `make ci-build` | Compilation + 26 tests |
+| `make ci-docker` | Build image + push sur DockerHub |
+| `make ci-local` | Pipeline complet dans l'ordre ci-dessus |
 
-# 5. Exposer LoadBalancer
-minikube tunnel
+## Déploiement Kubernetes
+
+```bash
+make minikube-start          # Cluster local
+make deploy-dev              # Déploie sur dev (1 replica)
+make deploy-prod             # Déploie sur prod (3 replicas)
+make k8s-status              # Voir pods/services
+make minikube-tunnel         # Expose LoadBalancer sur localhost:8080
 ```
 
 ## Structure du projet
 
 ```
-├── AGENTS.md                    # Documentation technique
-├── README.md                    # Ce fichier
-├── .env.example                 # Template variables d'env
-├── .gitignore
-├── Makefile                     # Commandes raccourcies
-├── Dockerfile                   # Image multi-stage (JDK → JRE)
-├── .dockerignore
-├── docker/
-│   └── docker-compose.yml       # Jenkins + SonarQube locaux
-├── kubernetes/
-│   ├── base/                    # Manifests de base (kustomize)
-│   │   ├── kustomization.yaml
-│   │   ├── deployment.yaml
-│   │   ├── service.yaml
-│   │   └── hpa.yaml
-│   └── overlays/                # Environnements (Open/Closed)
-│       ├── dev/kustomization.yaml     # 1 replica, dev, DEBUG
-│       └── prod/kustomization.yaml    # 3 replicas, prod, WARN + HPA
+├── Dockerfile
+├── Makefile
+├── sonarqube/           # Config SonarQube
+├── kubernetes/base/     # Manifests K8s de base
+├── kubernetes/overlays/ # Configs dev/prod
 ├── jenkins/
-│   ├── ci.groovy                # Pipeline CI (auto sur push)
-│   └── cd.groovy                # Pipeline CD (manuel, choix env/version)
-├── sonarqube/
-│   └── sonar-project.properties # Config SonarQube
-└── scripts/                     # Scripts helper
-    ├── start-stack.sh           # Stack complète
-    ├── stop-stack.sh            # Arrêt complet
-    └── deploy.sh                # Déploiement K8s
+│   ├── ci.groovy        # Pipeline CI (automatique sur push)
+│   └── cd.groovy        # Pipeline CD (déclenché manuellement)
+├── docker/              # Docker Compose Jenkins + SonarQube
+├── scripts/             # Scripts shell
+└── docs/                # Documentation détaillée
 ```
 
-## Pipelines
-
-### CI (Jenkins - auto sur push)
-1. **Checkout** → 2. **SonarQube** → 3. **Quality Gate** → 4. **OWASP** (CVSS≥7 = fail)
-5. **Build & Test** → 6. **Docker Build & Push** (tags `v{BUILD_NUMBER}` + `latest`)
-
-### CD (Jenkins - manuel)
-Paramètres : `ENVIRONMENT` (dev/prod) + `DOCKER_TAG` + `DRY_RUN`
-1. **Checkout** → 2. **Validate Kustomize** → 3. **Dry-run/Diff** (optionnel)
-4. **Deploy** (kustomize apply + set image) → 5. **Verify Rollout** → 6. **Health Check**
-
-## Commandes utiles (Makefile)
+## Commandes essentielles
 
 ```bash
-make help              # Aide complète
-make start             # Jenkins + SonarQube
-make stop              # Arrêt outils
-make build             # Maven clean package
-make test              # Tests unitaires
+make help              # Liste complète
 make sonar             # Analyse SonarQube
-make owasp             # Scan OWASP
-make docker-build      # Build image Docker
-make docker-push       # Push DockerHub
-make deploy-dev        # Déployer dev (Kustomize)
-make deploy-prod       # Déployer prod (Kustomize)
-make k8s-status        # Statut pods/services
-make k8s-logs          # Logs pods
-make minikube-start    # Démarrer Minikube
-make minikube-tunnel   # Tunnel LoadBalancer
-make clean             # Nettoyage artefacts
+make build             # Build + tests
+make test              # Tests uniquement
+make docker-build      # Build image
+make docker-push       # Push sur DockerHub
+make start/stop        # Démarrer/arrêter Jenkins + SonarQube
 ```
 
-## Scripts helper
 
-```bash
-./scripts/start-stack.sh      # Stack complète (Jenkins+SonarQube+Minikube+K8s)
-./scripts/stop-stack.sh       # Arrêt complet
-./scripts/deploy.sh dev v5    # Déployer version v5 sur dev
-```
 
-## Sécurité
-
-- ✅ OWASP Dependency Check (échec sur CVSS ≥ 7)
-- ✅ SonarQube Quality Gate (bloque pipeline)
-- ✅ Docker non-root user
-- ✅ `imagePullSecrets` pour DockerHub (pas de secrets en clair)
-- ✅ `.env` exclu du git (utilisez `.env.example`)
-
-## Profils K8s
-
-| Env | Replicas | Profil Spring | Log Level | Resources (req/lim) |
-|-----|----------|---------------|-----------|---------------------|
-| dev | 1 | dev | DEBUG | 256Mi/250m → 512Mi/500m |
-| prod | 3 | prod | WARN | 512Mi/500m → 1Gi/1000m |
-
-HPA : auto-scale 2-5 pods à 70% CPU (**prod seulement**)
-
-## Health Checks
-
-- **Liveness** : `/actuator/health/liveness`
-- **Readiness** : `/actuator/health`
-- **Startup** : initialDelay 30s, period 10s
-
-## Extensibilité (Open/Closed)
-
-| Besoin | Action |
-|--------|--------|
-| Nouvel environnement (staging) | Créer `kubernetes/overlays/staging/kustomization.yaml` |
-| Nouveau check CI | Ajouter stage dans `jenkins/ci.groovy` |
-| Nouvelle étape CD | Ajouter stage dans `jenkins/cd.groovy` |
-| Nouveau script | Ajouter dans `scripts/` + mettre à jour `Makefile` |

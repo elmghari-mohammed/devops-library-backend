@@ -1,41 +1,21 @@
 #!/usr/bin/env bash
-# Script de déploiement vers un environnement K8s
-# Usage: ./scripts/deploy.sh <dev|prod> [version]
-
 set -euo pipefail
 
 ENV="${1:-dev}"
 VERSION="${2:-latest}"
 
-VALID_ENVS=("dev" "prod")
-if [[ ! " ${VALID_ENVS[@]} " =~ " ${ENV} " ]]; then
-    echo "❌ Environnement invalide: $ENV"
-    echo "   Valeurs acceptées: ${VALID_ENVS[*]}"
-    exit 1
-fi
+case "$ENV" in dev|prod) ;; *) echo "Usage: $0 <dev|prod> [version]"; exit 1;; esac
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "=========================================="
-echo "  Déploiement $ENV - version $VERSION"
-echo "=========================================="
+[[ -f .env ]] && source .env
+DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-elmgharimohammed}"
 
-# Mettre à jour l'image dans le kustomization
-kustomize edit set image elmghari/library-backend=elmghari/library-backend:${VERSION} 2>/dev/null || true
+echo "=== Deploy $ENV - version $VERSION ==="
 
-# Appliquer
-echo "🚀 Application manifests $ENV..."
 kustomize build "kubernetes/overlays/${ENV}" | kubectl apply -f -
-
-# Attendre rollout
-echo "⏳ Attente rollout..."
+kubectl set image deployment/library-backend "library-backend=${DOCKERHUB_USERNAME}/library-backend:${VERSION}" -n "${ENV}"
 kubectl rollout status deployment/library-backend -n "${ENV}" --timeout=300s
-
-# Vérifier
-echo "✅ Vérification..."
 kubectl get pods -n "${ENV}" -l app=library-backend
-kubectl get svc -n "${ENV}" -l app=library-backend
-
-echo ""
-echo "✅ Déploiement $ENV terminé avec succès !"
+echo "=== Deploy $ENV OK ==="

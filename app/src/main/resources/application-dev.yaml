@@ -1,0 +1,12 @@
+spring:
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:data-dev.sql
+  jpa:
+    defer-datasource-initialization: true
+    show-sql: true
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
